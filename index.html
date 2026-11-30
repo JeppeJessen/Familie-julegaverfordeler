@@ -33,9 +33,11 @@
   h1 { font-size: 1.6rem; text-align: center; margin-bottom: 6px; }
   h2 { font-size: 1.15rem; margin: 18px 0 10px; }
   p.sub { text-align: center; color: rgba(253,246,236,0.75); font-size: 0.95rem; margin-bottom: 22px; }
+  .sub.left { text-align: left; margin-bottom: 10px; }
   .row { display: flex; gap: 8px; }
   input[type="text"] {
     flex: 1;
+    min-width: 0;
     padding: 12px 14px;
     font-size: 1rem;
     border-radius: 10px;
@@ -106,6 +108,25 @@
   .error { color: #ff9d9d; font-size: 0.9rem; margin-top: 10px; min-height: 1.2em; }
   .hidden { display: none; }
   .top { text-align: center; font-size: 2.2rem; margin-bottom: 4px; }
+  .codes {
+    margin-top: 10px;
+    border: 1px solid rgba(217,164,65,0.45);
+    border-radius: 12px;
+    padding: 14px;
+    line-height: 2;
+    font-size: 1rem;
+  }
+  .codes b { color: #ffd98a; }
+  .warning {
+    margin-top: 12px;
+    background: rgba(217,164,65,0.15);
+    border: 1px solid rgba(217,164,65,0.5);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+  input[type="text"].pin { max-width: 160px; text-align: center; letter-spacing: 4px; font-size: 1.2rem; }
 </style>
 </head>
 <body>
@@ -116,7 +137,7 @@
 
   <!-- OPSÆTNING -->
   <div id="setup">
-    <p class="sub">Skriv alle deltagerne, og lav en fair uddeling. Alle giver til én unik person – aldrig til dem selv.</p>
+    <p class="sub">Skriv alle deltagerne, og lav en fair uddeling. Hver person får en hemmelig kode, som er nøglen til at se deres egen tildeling.</p>
     <div class="row">
       <input type="text" id="nameInput" placeholder="Navn, fx Mormor" autocomplete="off">
       <button id="addBtn" class="ghost">Tilføj</button>
@@ -129,25 +150,38 @@
   <!-- RESULTAT / DELING -->
   <div id="result" class="hidden">
     <h2>Uddelingen er klar! ✅</h2>
-    <p class="sub" style="text-align:left">Send linket til alle. Hver person åbner linket, trykker på sit eget navn og kan se, hvem de skal give gave til.</p>
+    <p class="sub left">Send <b>linket</b> til alle, og giv hver person <b>deres personlige kode</b> (fx via SMS eller familietråden). Linket + koden giver adgang til netop deres egen tildeling.</p>
     <div class="linkbox">
       <input type="text" id="linkOut" readonly>
       <button id="copyBtn">Kopiér</button>
     </div>
     <button class="big" id="shareBtn">📲 Del linket</button>
-    <h2>Sådan blev det fordelt</h2>
+    <h2>Hemmelige koder 🤫</h2>
+    <div class="codes" id="codes"></div>
+    <button class="big ghost" id="copyCodesBtn">📋 Kopiér alle koder (til at sende ud)</button>
+    <div class="warning">⚠️ Gem koderne nu! De vises kun denne ene gang, og de kan ikke gendannes. Uden koden kan <b>ingen</b> – heller ikke du – se en anden persons tildeling.</div>
+    <h2>Sådan blev det fordelt <small style="font-weight:400;font-size:.8rem">(kun for dig som arrangør)</small></h2>
     <div class="preview" id="preview"></div>
-    <p class="hint">Gem linket! Det er den eneste adgang til uddelingen – der gemmes ingenting på nettet, og der hentes ingen apps eller persondata.</p>
+    <button class="big ghost" id="newBtn">🔄 Lav en ny uddeling</button>
   </div>
 
   <!-- DELTAGER-VISNING -->
   <div id="pick" class="hidden">
-    <p class="sub">Tryk på dit navn for at se, hvem du skal give gave til. 🤫</p>
+    <p class="sub">Tryk på dit navn og skriv din personlige kode for at se, hvem du skal give gave til. 🤫</p>
     <div class="names" id="nameButtons"></div>
     <div class="reveal hidden" id="reveal">
+      <div id="revealLabel">Skriv din kode:</div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <input type="text" class="pin" id="pinInput" inputmode="numeric" autocomplete="off" placeholder="····">
+        <button id="pinBtn">Vis</button>
+      </div>
+      <div class="error" id="pinError"></div>
+      <button class="ghost" id="hideBtn" style="margin-top:8px">Tilbage</button>
+    </div>
+    <div class="reveal hidden" id="revealed">
       <div>Du skal give en gave til:</div>
       <div class="who" id="who"></div>
-      <button class="ghost" id="hideBtn" style="margin-top:16px">Skjul igen</button>
+      <button class="ghost" id="hideBtn2" style="margin-top:16px">Skjul igen</button>
     </div>
   </div>
 
@@ -155,6 +189,7 @@
 
 <script>
 (function () {
+  'use strict';
   var setupEl = document.getElementById('setup');
   var resultEl = document.getElementById('result');
   var pickEl = document.getElementById('pick');
@@ -163,15 +198,46 @@
   var setupError = document.getElementById('setupError');
   var createBtn = document.getElementById('createBtn');
   var names = [];
+  var records = [];
 
-  function b64urlEncode(str) {
-    return btoa(unescape(encodeURIComponent(str)))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function bytesToB64url(bytes) {
+    var s = '';
+    bytes.forEach(function (b) { s += String.fromCharCode(b); });
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  function b64urlDecode(str) {
+  function b64urlToBytes(str) {
     str = str.replace(/-/g, '+').replace(/_/g, '/');
     while (str.length % 4) str += '=';
-    return decodeURIComponent(escape(atob(str)));
+    var bin = atob(str);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function deriveKey(pin, salt) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey'])
+      .then(function (km) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: 150000, hash: 'SHA-256' },
+          km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+        );
+      });
+  }
+  function encryptFor(pin, salt, iv, text) {
+    return deriveKey(pin, salt).then(function (key) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(text));
+    });
+  }
+  function decryptFor(pin, salt, iv, ct) {
+    return deriveKey(pin, salt).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+    }).then(function (pt) { return new TextDecoder().decode(pt); });
+  }
+
+  function randomPin() {
+    var a = new Uint16Array(1);
+    crypto.getRandomValues(a);
+    return String(a[0] % 10000).padStart(4, '0');
   }
 
   function renderChips() {
@@ -221,21 +287,54 @@
   createBtn.onclick = function () {
     if (names.length < 2) return;
     var order = sattoloShuffle(names.slice());
-    var data = b64urlEncode(JSON.stringify(order));
-    var link = location.origin + location.pathname + '#g=' + data;
-    document.getElementById('linkOut').value = link;
-    var preview = document.getElementById('preview');
-    preview.innerHTML = '';
-    order.forEach(function (giver, i) {
-      var div = document.createElement('div');
-      var b = document.createElement('b');
-      b.textContent = giver;
-      div.appendChild(b);
-      div.appendChild(document.createTextNode(' giver til ' + order[(i + 1) % order.length]));
-      preview.appendChild(div);
+    var codes = [];
+    var promises = order.map(function (giver, i) {
+      var pin = randomPin();
+      codes.push({ name: giver, pin: pin });
+      var salt = crypto.getRandomValues(new Uint8Array(16));
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var receiver = order[(i + 1) % order.length];
+      return encryptFor(pin, salt, iv, receiver).then(function (ct) {
+        return {
+          n: giver,
+          s: bytesToB64url(salt),
+          i: bytesToB64url(iv),
+          c: bytesToB64url(new Uint8Array(ct))
+        };
+      });
     });
-    setupEl.classList.add('hidden');
-    resultEl.classList.remove('hidden');
+    Promise.all(promises).then(function (recs) {
+      records = recs;
+      var payloadStr = JSON.stringify({ v: 2, p: recs });
+      var data = bytesToB64url(new TextEncoder().encode(payloadStr));
+      var link = location.origin + location.pathname + '#g=' + data;
+      document.getElementById('linkOut').value = link;
+
+      var codesEl = document.getElementById('codes');
+      codesEl.innerHTML = '';
+      codes.forEach(function (c) {
+        var div = document.createElement('div');
+        var b = document.createElement('b');
+        b.textContent = c.name;
+        div.appendChild(b);
+        div.appendChild(document.createTextNode(': ' + c.pin));
+        codesEl.appendChild(div);
+      });
+
+      var preview = document.getElementById('preview');
+      preview.innerHTML = '';
+      order.forEach(function (giver, i) {
+        var div = document.createElement('div');
+        var b = document.createElement('b');
+        b.textContent = giver;
+        div.appendChild(b);
+        div.appendChild(document.createTextNode(' → ' + order[(i + 1) % order.length]));
+        preview.appendChild(div);
+      });
+
+      setupEl.classList.add('hidden');
+      resultEl.classList.remove('hidden');
+    });
   };
 
   document.getElementById('copyBtn').onclick = function () {
@@ -251,6 +350,18 @@
     }
   };
 
+  document.getElementById('copyCodesBtn').onclick = function () {
+    var text = document.getElementById('codes').innerText.trim();
+    var btn = this;
+    function done() { var old = btn.textContent; btn.textContent = 'Kopieret! ✓'; setTimeout(function(){ btn.textContent = old; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done);
+    } else {
+      document.execCommand('copy');
+      done();
+    }
+  };
+
   var shareBtn = document.getElementById('shareBtn');
   if (navigator.share) {
     shareBtn.onclick = function () {
@@ -260,39 +371,82 @@
     shareBtn.classList.add('hidden');
   }
 
-  var revealEl = document.getElementById('reveal');
-  var whoEl = document.getElementById('who');
-
-  document.getElementById('hideBtn').onclick = function () {
-    revealEl.classList.add('hidden');
-    whoEl.textContent = '';
+  document.getElementById('newBtn').onclick = function () {
+    names = [];
+    renderChips();
+    resultEl.classList.add('hidden');
+    setupEl.classList.remove('hidden');
   };
 
-  function showAssignment(i) {
-    whoEl.textContent = orderFromHash[(i + 1) % orderFromHash.length];
-    revealEl.classList.remove('hidden');
-  }
+  var revealEl = document.getElementById('reveal');
+  var revealedEl = document.getElementById('revealed');
+  var whoEl = document.getElementById('who');
+  var pinInput = document.getElementById('pinInput');
+  var pinError = document.getElementById('pinError');
+  var currentIdx = -1;
 
-  var orderFromHash = null;
+  function backToList() {
+    revealEl.classList.add('hidden');
+    revealedEl.classList.add('hidden');
+    whoEl.textContent = '';
+    pinInput.value = '';
+    pinError.textContent = '';
+    currentIdx = -1;
+  }
+  document.getElementById('hideBtn').onclick = backToList;
+  document.getElementById('hideBtn2').onclick = backToList;
+
+  function tryReveal() {
+    if (currentIdx < 0) return;
+    var rec = records[currentIdx];
+    var pin = pinInput.value.trim();
+    if (!pin) { pinError.textContent = 'Skriv din kode.'; return; }
+    decryptFor(pin, b64urlToBytes(rec.s), b64urlToBytes(rec.i), b64urlToBytes(rec.c))
+      .then(function (receiver) {
+        pinError.textContent = '';
+        whoEl.textContent = receiver;
+        revealEl.classList.add('hidden');
+        revealedEl.classList.remove('hidden');
+      })
+      .catch(function () {
+        pinError.textContent = 'Forkert kode – prøv igen. 🙈';
+        pinInput.value = '';
+        pinInput.focus();
+      });
+  }
+  document.getElementById('pinBtn').onclick = tryReveal;
+  pinInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); tryReveal(); }
+  });
+
+  var payload = null;
   try {
     var m = location.hash.match(/g=([A-Za-z0-9\-_]+)/);
     if (m) {
-      orderFromHash = JSON.parse(b64urlDecode(m[1]));
-      if (!Array.isArray(orderFromHash) || orderFromHash.length < 2) orderFromHash = null;
+      payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(m[1])));
+      if (!payload || payload.v !== 2 || !Array.isArray(payload.p) || payload.p.length < 2) payload = null;
     }
-  } catch (e) { orderFromHash = null; }
+  } catch (e) { payload = null; }
 
-  if (orderFromHash) {
+  if (payload) {
+    records = payload.p;
     setupEl.classList.add('hidden');
     resultEl.classList.add('hidden');
     pickEl.classList.remove('hidden');
     var btns = document.getElementById('nameButtons');
     btns.innerHTML = '';
-    orderFromHash.forEach(function (n, i) {
+    records.forEach(function (rec, i) {
       var b = document.createElement('button');
       b.className = 'ghost';
-      b.textContent = n;
-      b.onclick = function () { showAssignment(i); };
+      b.textContent = rec.n;
+      b.onclick = function () {
+        currentIdx = i;
+        revealedEl.classList.add('hidden');
+        revealEl.classList.remove('hidden');
+        pinError.textContent = '';
+        pinInput.value = '';
+        pinInput.focus();
+      };
       btns.appendChild(b);
     });
   }
