@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Julegave-uddeling 🎁</title>
+<style>
+  :root {
+    --red: #b3202e;
+    --dark: #2b1216;
+    --cream: #fdf6ec;
+    --gold: #d9a441;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #35424a 0%, #1f272c 70%);
+    color: var(--cream);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 28px 22px;
+    backdrop-filter: blur(4px);
+  }
+  h1 { font-size: 1.6rem; text-align: center; margin-bottom: 6px; }
+  h2 { font-size: 1.15rem; margin: 18px 0 10px; }
+  p.sub { text-align: center; color: rgba(253,246,236,0.75); font-size: 0.95rem; margin-bottom: 22px; }
+  .row { display: flex; gap: 8px; }
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.1);
+    color: var(--cream);
+    outline: none;
+  }
+  input[type="text"]::placeholder { color: rgba(253,246,236,0.5); }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    padding: 12px 16px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 600;
+    transition: filter .15s ease;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost {
+    background: rgba(255,255,255,0.12);
+    color: var(--cream);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(217,164,65,0.18);
+    border: 1px solid rgba(217,164,65,0.45);
+    color: var(--cream);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+  }
+  .chip button {
+    background: none;
+    padding: 0 2px;
+    color: rgba(253,246,236,0.7);
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .big {
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px;
+    font-size: 1.05rem;
+  }
+  .names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .names button { padding: 16px 10px; font-size: 1.05rem; }
+  .reveal {
+    margin-top: 20px;
+    background: rgba(179,32,46,0.25);
+    border: 1px solid rgba(179,32,46,0.6);
+    border-radius: 14px;
+    padding: 22px 16px;
+    text-align: center;
+  }
+  .reveal .who { font-size: 1.5rem; font-weight: 700; margin-top: 8px; color: #ffd98a; }
+  .preview { margin-top: 10px; line-height: 1.9; font-size: 0.98rem; }
+  .preview b { color: #ffd98a; }
+  .linkbox { display: flex; gap: 8px; margin-top: 10px; }
+  .linkbox input { font-size: 0.8rem; }
+  .hint { color: rgba(253,246,236,0.65); font-size: 0.85rem; margin-top: 12px; line-height: 1.5; }
+  .error { color: #ff9d9d; font-size: 0.9rem; margin-top: 10px; min-height: 1.2em; }
+  .hidden { display: none; }
+  .top { text-align: center; font-size: 2.2rem; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="top">🎅</div>
+  <h1>Julegave-uddeling</h1>
+
+  <!-- OPSÆTNING -->
+  <div id="setup">
+    <p class="sub">Skriv alle deltagerne, og lav en fair uddeling. Alle giver til én unik person – aldrig til dem selv.</p>
+    <div class="row">
+      <input type="text" id="nameInput" placeholder="Navn, fx Mormor" autocomplete="off">
+      <button id="addBtn" class="ghost">Tilføj</button>
+    </div>
+    <div class="error" id="setupError"></div>
+    <div class="chips" id="chips"></div>
+    <button class="big" id="createBtn" disabled>🎁 Lav uddeling</button>
+  </div>
+
+  <!-- RESULTAT / DELING -->
+  <div id="result" class="hidden">
+    <h2>Uddelingen er klar! ✅</h2>
+    <p class="sub" style="text-align:left">Send linket til alle. Hver person åbner linket, trykker på sit eget navn og kan se, hvem de skal give gave til.</p>
+    <div class="linkbox">
+      <input type="text" id="linkOut" readonly>
+      <button id="copyBtn">Kopiér</button>
+    </div>
+    <button class="big" id="shareBtn">📲 Del linket</button>
+    <h2>Sådan blev det fordelt</h2>
+    <div class="preview" id="preview"></div>
+    <p class="hint">Gem linket! Det er den eneste adgang til uddelingen – der gemmes ingenting på nettet, og der hentes ingen apps eller persondata.</p>
+  </div>
+
+  <!-- DELTAGER-VISNING -->
+  <div id="pick" class="hidden">
+    <p class="sub">Tryk på dit navn for at se, hvem du skal give gave til. 🤫</p>
+    <div class="names" id="nameButtons"></div>
+    <div class="reveal hidden" id="reveal">
+      <div>Du skal give en gave til:</div>
+      <div class="who" id="who"></div>
+      <button class="ghost" id="hideBtn" style="margin-top:16px">Skjul igen</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var setupEl = document.getElementById('setup');
+  var resultEl = document.getElementById('result');
+  var pickEl = document.getElementById('pick');
+  var chipsEl = document.getElementById('chips');
+  var nameInput = document.getElementById('nameInput');
+  var setupError = document.getElementById('setupError');
+  var createBtn = document.getElementById('createBtn');
+  var names = [];
+
+  function b64urlEncode(str) {
+    return btoa(unescape(encodeURIComponent(str)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(str) {
+    str = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (str.length % 4) str += '=';
+    return decodeURIComponent(escape(atob(str)));
+  }
+
+  function renderChips() {
+    chipsEl.innerHTML = '';
+    names.forEach(function (n, i) {
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.appendChild(document.createTextNode(n));
+      var x = document.createElement('button');
+      x.textContent = '✕';
+      x.setAttribute('aria-label', 'Fjern ' + n);
+      x.onclick = function () { names.splice(i, 1); renderChips(); };
+      chip.appendChild(x);
+      chipsEl.appendChild(chip);
+    });
+    createBtn.disabled = names.length < 2;
+  }
+
+  function addName() {
+    var v = nameInput.value.trim().replace(/\s+/g, ' ');
+    if (!v) return;
+    var exists = names.some(function (n) { return n.toLowerCase() === v.toLowerCase(); });
+    if (exists) {
+      setupError.textContent = '"' + v + '" er allerede på listen.';
+      return;
+    }
+    setupError.textContent = '';
+    names.push(v);
+    nameInput.value = '';
+    nameInput.focus();
+    renderChips();
+  }
+
+  document.getElementById('addBtn').onclick = addName;
+  nameInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); addName(); }
+  });
+
+  function sattoloShuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * i);
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  createBtn.onclick = function () {
+    if (names.length < 2) return;
+    var order = sattoloShuffle(names.slice());
+    var data = b64urlEncode(JSON.stringify(order));
+    var link = location.origin + location.pathname + '#g=' + data;
+    document.getElementById('linkOut').value = link;
+    var preview = document.getElementById('preview');
+    preview.innerHTML = '';
+    order.forEach(function (giver, i) {
+      var div = document.createElement('div');
+      var b = document.createElement('b');
+      b.textContent = giver;
+      div.appendChild(b);
+      div.appendChild(document.createTextNode(' giver til ' + order[(i + 1) % order.length]));
+      preview.appendChild(div);
+    });
+    setupEl.classList.add('hidden');
+    resultEl.classList.remove('hidden');
+  };
+
+  document.getElementById('copyBtn').onclick = function () {
+    var input = document.getElementById('linkOut');
+    input.select();
+    function done(btn) { var old = btn.textContent; btn.textContent = 'Kopieret! ✓'; setTimeout(function(){ btn.textContent = old; }, 1800); }
+    var btn = this;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(input.value).then(function(){ done(btn); });
+    } else {
+      document.execCommand('copy');
+      done(btn);
+    }
+  };
+
+  var shareBtn = document.getElementById('shareBtn');
+  if (navigator.share) {
+    shareBtn.onclick = function () {
+      navigator.share({ title: 'Julegave-uddeling', url: document.getElementById('linkOut').value });
+    };
+  } else {
+    shareBtn.classList.add('hidden');
+  }
+
+  var revealEl = document.getElementById('reveal');
+  var whoEl = document.getElementById('who');
+
+  document.getElementById('hideBtn').onclick = function () {
+    revealEl.classList.add('hidden');
+    whoEl.textContent = '';
+  };
+
+  function showAssignment(i) {
+    whoEl.textContent = orderFromHash[(i + 1) % orderFromHash.length];
+    revealEl.classList.remove('hidden');
+  }
+
+  var orderFromHash = null;
+  try {
+    var m = location.hash.match(/g=([A-Za-z0-9\-_]+)/);
+    if (m) {
+      orderFromHash = JSON.parse(b64urlDecode(m[1]));
+      if (!Array.isArray(orderFromHash) || orderFromHash.length < 2) orderFromHash = null;
+    }
+  } catch (e) { orderFromHash = null; }
+
+  if (orderFromHash) {
+    setupEl.classList.add('hidden');
+    resultEl.classList.add('hidden');
+    pickEl.classList.remove('hidden');
+    var btns = document.getElementById('nameButtons');
+    btns.innerHTML = '';
+    orderFromHash.forEach(function (n, i) {
+      var b = document.createElement('button');
+      b.className = 'ghost';
+      b.textContent = n;
+      b.onclick = function () { showAssignment(i); };
+      btns.appendChild(b);
+    });
+  }
+})();
+</script>
+</body>
+</html>
