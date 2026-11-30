@@ -276,24 +276,33 @@
     if (e.key === 'Enter') { e.preventDefault(); addName(); }
   });
 
-  function sattoloShuffle(arr) {
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * i);
-      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
-    }
-    return arr;
+  function randomDerangement(n) {
+    var perm = [];
+    for (var i = 0; i < n; i++) perm.push(i);
+    var ok;
+    do {
+      for (var i = n - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = perm[i]; perm[i] = perm[j]; perm[j] = t;
+      }
+      ok = true;
+      for (var k = 0; k < n; k++) {
+        if (perm[k] === k) { ok = false; break; }
+      }
+    } while (!ok);
+    return perm;
   }
 
   createBtn.onclick = function () {
     if (names.length < 2) return;
-    var order = sattoloShuffle(names.slice());
+    var perm = randomDerangement(names.length);
     var codes = [];
-    var promises = order.map(function (giver, i) {
+    var promises = names.map(function (giver, i) {
       var pin = randomPin();
       codes.push({ name: giver, pin: pin });
       var salt = crypto.getRandomValues(new Uint8Array(16));
       var iv = crypto.getRandomValues(new Uint8Array(12));
-      var receiver = order[(i + 1) % order.length];
+      var receiver = names[perm[i]];
       return encryptFor(pin, salt, iv, receiver).then(function (ct) {
         return {
           n: giver,
@@ -323,12 +332,12 @@
 
       var preview = document.getElementById('preview');
       preview.innerHTML = '';
-      order.forEach(function (giver, i) {
+      names.forEach(function (giver, i) {
         var div = document.createElement('div');
         var b = document.createElement('b');
         b.textContent = giver;
         div.appendChild(b);
-        div.appendChild(document.createTextNode(' → ' + order[(i + 1) % order.length]));
+        div.appendChild(document.createTextNode(' → ' + names[perm[i]]));
         preview.appendChild(div);
       });
 
